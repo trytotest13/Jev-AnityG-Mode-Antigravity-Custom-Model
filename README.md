@@ -9,10 +9,15 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/trytotest13/Jev-AnityG-Mode-Antigravity-Custom-Model/actions/workflows/ci.yml"><img src="https://github.com/trytotest13/Jev-AnityG-Mode-Antigravity-Custom-Model/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen?logo=node.js&logoColor=white" alt="Node.js ≥ 18" />
   <img src="https://img.shields.io/badge/typescript-6.x-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License" />
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="Platform" />
+</p>
+
+<p align="center">
+  <img src="assets/shots/dashboard-hero.png" alt="Jev AnityG-Mode dashboard: smart router and JEV mode toggles" width="840" />
 </p>
 
 ---
@@ -24,11 +29,12 @@
 3. [Adding Models](#-adding-models)
 4. [Auto Router](#-auto-router)
 5. [Dashboard](#-dashboard)
-6. [Manual Build & Development](#-manual-build--development)
-7. [How It Works](#-how-it-works)
-8. [Project Structure](#-project-structure)
-9. [Security & Privacy](#-security--privacy)
-10. [Contributing](#-contributing)
+6. [Unified API Key](#-unified-api-key)
+7. [Manual Build & Development](#-manual-build--development)
+8. [How It Works](#-how-it-works)
+9. [Project Structure](#-project-structure)
+10. [Security & Privacy](#-security--privacy)
+11. [Contributing](#-contributing)
 
 ---
 
@@ -47,12 +53,12 @@ The built in **Auto (Smart Router)** mode inspects prompt contents (images, code
 1. **Node.js** v18 or later
 2. **Google Antigravity** (classic app or Antigravity IDE 2.5+)
 
-### Installation
+### Classic Antigravity app
 
 ```bash
 # Clone the repository
-git clone https://github.com/trytotest13/Antigravity-Custom-Model-AnityG-Mod.git
-cd AnityG-Mod
+git clone https://github.com/trytotest13/Jev-AnityG-Mode-Antigravity-Custom-Model.git
+cd Jev-AnityG-Mode-Antigravity-Custom-Model
 
 # Run the installer (Windows)
 install.bat
@@ -60,12 +66,23 @@ install.bat
 
 The installer will:
 
-1. Detect your Antigravity installation (classic or IDE 2.5+).
+1. Detect your Antigravity installation.
 2. Install dependencies and build the TypeScript source.
 3. Back up original files (`app.asar.backup` / `.bak`).
 4. Apply the patch and restart the IDE.
 
-> **💡 After IDE updates:** Antigravity updates overwrite patched files. Simply run `install.bat` again after any update.
+### Antigravity IDE 2.5+
+
+No patching needed. The IDE reads its Cloud Code endpoint from a setting, so the proxy runs as a plain Node process next to the IDE:
+
+```powershell
+# Sideload the proxy extension and start the proxy (Windows)
+powershell -ExecutionPolicy Bypass -File deploy-ide.ps1
+```
+
+The extension auto-starts the proxy on IDE launch and stops it when the IDE closes. For manual debugging, run `node proxy-standalone.js` (set `JEV_STANDALONE=1` to disable the IDE watchdog) and point the IDE's `jetski.cloudCodeUrl` setting at the printed `http://127.0.0.1:<port>` URL.
+
+> **💡 After IDE updates (classic app):** Antigravity updates overwrite patched files. Simply run `install.bat` again after any update.
 
 ### Uninstalling
 
@@ -77,10 +94,17 @@ uninstall.bat
 
 ## ➕ Adding Models
 
+Open the dashboard, pick a provider, paste the key, hit **Test Connection**, then **Save Model**. The form pre-fills the endpoint URL for each provider.
+
+<p align="center">
+  <img src="assets/shots/dashboard-add-model.png" alt="Add a New Model form with provider dropdown, model ID, display name, API key and endpoint" width="840" />
+</p>
+
 | Installation Type | How to Add |
 |---|---|
+| **Dashboard (recommended)** | Open the dashboard from the tray icon and use the Add a Model form |
 | **Classic App** | Open **Settings → Add Model** in the UI |
-| **Antigravity IDE 2.5+** | Edit `%USERPROFILE%\.gemini\antigravity\custom_models.json` |
+| **Manual** | Edit `%USERPROFILE%\.gemini\antigravity\custom_models.json` |
 
 Once you have at least one custom model configured, **Auto (Smart Router)** automatically appears in the model selector.
 
@@ -89,6 +113,10 @@ Once you have at least one custom model configured, **Auto (Smart Router)** auto
 ## 🧠 Auto Router
 
 Selecting **Auto (Smart Router)** routes each prompt dynamically based on its content:
+
+<p align="center">
+  <img src="assets/chat_model_dropdown.png" alt="Auto (Smart Router) entry in the Antigravity model picker" width="420" />
+</p>
 
 | Capability | Behavior |
 |---|---|
@@ -127,13 +155,32 @@ Force a specific model or capability directly in your prompt:
 
 ## 📊 Dashboard
 
-Jev AnityG-Mode includes a built in dashboard (served by the proxy) for monitoring routing decisions, model health, and request history. Access it via the tray icon or by navigating to the proxy's dashboard endpoint.
+The proxy serves a built in dashboard for monitoring routing decisions and managing model health. Open it from the tray icon or visit the proxy's dashboard endpoint in your browser.
+
+<p align="center">
+  <img src="assets/shots/dashboard-models.png" alt="Dashboard model list with Test All, Disable failed and Test disabled bulk actions" width="840" />
+</p>
 
 The dashboard provides:
 
-1. **Auto Rotation / Smart Router** master switch
-2. **JEV Mode** switch with last compaction stats (tokens saved, calls dropped, judge used)
-3. **⚡ Test All** button that pings every configured model and marks the ones that respond. Unresponsive models are avoided by the smart router
+1. **Auto Rotation / Smart Router** and **JEV Mode** switches with live status
+2. **Test All** pings every configured model and marks the ones that respond. Unresponsive models are avoided by the smart router
+3. **Disable failed (n)** parks every enabled model that failed its last test in one click (with a confirmation). Models stay in the list and can be re-enabled individually at any time
+4. **Test disabled (n)** re-tests the models you have parked and automatically re-enables the ones whose connection is good again
+5. **Routing Activity** log showing which model actually answered each request, including smart router switches and JEV compaction stats
+6. **Unified API Key** panel (see below)
+
+The **Disable failed** and **Test disabled** buttons show their target count at all times and grey themselves out (with a tooltip explaining why) when there is nothing to do.
+
+---
+
+## 🔑 Unified API Key
+
+The dashboard exposes an Anthropic-compatible endpoint at `http://127.0.0.1:<port>/v1`. Point any Anthropic-compatible tool (Claude Code, and others) at it:
+
+- Any model name is accepted. Claude model names route to your best enabled model automatically; a custom model's exact name pins it.
+- The dashboard shows the base URL, the key, and a ready to paste setup snippet for Claude Code (cmd / PowerShell / bash).
+- **Regenerate Key** invalidates the old key if it leaks.
 
 ---
 
@@ -243,6 +290,3 @@ Contributions are welcome. To get started:
 5. Submit a pull request.
 
 Please follow the existing code style (enforced by ESLint + Prettier).
-#   - J e v - A n i t y G - M o d e - A n t i g r a v i t y - C u s t o m - M o d e l 
- 
- 
