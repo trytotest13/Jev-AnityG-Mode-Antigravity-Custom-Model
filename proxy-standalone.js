@@ -102,18 +102,33 @@ const AFTER_GRACE_MS = Number(process.env.JEV_WATCH_AFTER_MS) || 60000;
 // "Agent execution terminated" - an unknown must count as "keep running".
 function isIdeProcess(image) {
   return new Promise((resolve) => {
-    cp.execFile(
-      'tasklist',
-      ['/FI', 'IMAGENAME eq ' + image, '/FO', 'CSV', '/NH'],
-      { timeout: 5000, windowsHide: true },
-      (err, stdout) => {
-        if (err) return resolve('unknown');
-        // Match rows are CSV like "Antigravity IDE.exe","1234",...
-        resolve(
-          !!stdout && stdout.toLowerCase().includes('"' + image.toLowerCase() + '"') ? true : false,
-        );
-      },
-    );
+    let child;
+    try {
+      child = cp.execFile(
+        'tasklist',
+        ['/FI', 'IMAGENAME eq ' + image, '/FO', 'CSV', '/NH'],
+        { timeout: 5000, windowsHide: true },
+        (err, stdout) => {
+          if (err) return resolve('unknown');
+          // Match rows are CSV like "Antigravity IDE.exe","1234",...
+          resolve(
+            !!stdout && stdout.toLowerCase().includes('"' + image.toLowerCase() + '"') ? true : false,
+          );
+        },
+      );
+    } catch {
+      // spawn itself threw synchronously (e.g. spawn UNKNOWN under resource
+      // pressure). Treat as 'unknown' = keep the proxy running: killing it on
+      // a transient spawn failure drops the IDE's in-flight requests with
+      // "Agent execution terminated" / account-setup failures.
+      return resolve('unknown');
+    }
+    // execFile only invokes the callback on async errors; a synchronous throw
+    // above is the crash path. Belt-and-braces: an 'error' event on the child
+    // must never become an unhandled rejection either.
+    if (child && typeof child.on === 'function') {
+      child.on('error', () => resolve('unknown'));
+    }
   });
 }
 

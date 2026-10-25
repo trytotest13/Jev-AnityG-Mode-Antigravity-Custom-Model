@@ -141,16 +141,49 @@ if (Test-Path (Join-Path $ExtSrc "extension.js")) {
         $entries = @($entries | Where-Object { $_.identifier.id -ne "anityg.models" })
         Write-Host "   OK - removed legacy anityg.models extension entry" -ForegroundColor Gray
     }
-    if (-not ($entries | Where-Object { $_.identifier.id -eq "jev.models" })) {
+    # An entry that was once written to .obsolete must be removed from that map,
+    # otherwise the IDE deletes the folder again on next launch (which is exactly
+    # what happened: extension files present, but never loaded -> proxy never
+    # auto-started -> ECONNREFUSED on loadCodeAssist -> account-setup error).
+    $ObsoletePath = Join-Path $env:USERPROFILE ".antigravity-ide\extensions\.obsolete"
+    try {
+        if (Test-Path $ObsoletePath) {
+            $obs = Get-Content $ObsoletePath -Raw | ConvertFrom-Json
+            if ($obs.PSObject.Properties.Name -contains $ExtId) {
+                $obs.PSObject.Properties.Remove($ExtId)
+                ($obs | ConvertTo-Json -Depth 10) | Set-Content $ObsoletePath -Encoding UTF8
+                Write-Host "   OK - cleared stale .obsolete flag for $ExtId" -ForegroundColor Gray
+            }
+        }
+    } catch { Write-Host "   WARN - could not clean .obsolete: $_" -ForegroundColor Gray }
+    $existing = @($entries | Where-Object { $_.identifier.id -eq "jev.models" })
+    if ($existing.Count -eq 0) {
+        # VS Code-family hosts key sideloaded extensions by identifier.uuid: an
+        # entry without a uuid is ignored (extension never activated, no
+        # auto-start of the proxy). Mint a stable uuid and persist it via the
+        # backup marker file so re-deploys reuse it instead of duplicating.
+        $UuidMarker = Join-Path $ExtDir "uuid.txt"
+        $Uuid = $null
+        try {
+            if (Test-Path $UuidMarker) {
+                $Uuid = (Get-Content $UuidMarker -Raw).Trim()
+                $null = [Guid]::Parse($Uuid)
+            }
+        } catch { $Uuid = $null }
+        if (-not $Uuid) {
+            $Uuid = [Guid]::NewGuid().ToString()
+            [IO.File]::WriteAllText($UuidMarker, $Uuid)
+        }
         $loc = "/" + ($ExtDir -replace "\\\", "/")
         $meta = [ordered]@{
             installedTimestamp = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
             source = "gallery"; publisherDisplayName = "jev"; targetPlatform = "universal"
             isApplicationScoped = $false; isMachineScoped = $false; isBuiltin = $false
             pinned = $false; preRelease = $false; private = $false
+            id = $Uuid
         }
         $entry = [ordered]@{
-            identifier = [ordered]@{ id = "jev.models" }
+            identifier = [ordered]@{ id = "jev.models"; uuid = $Uuid }
             version = "0.1.0"
             location = [ordered]@{ "`$mid" = 1; path = $loc; scheme = "file" }
             relativeLocation = $ExtId
