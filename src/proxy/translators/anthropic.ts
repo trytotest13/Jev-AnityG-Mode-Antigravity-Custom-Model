@@ -2,6 +2,7 @@
  * Anthropic provider translator.
  * Handles Gemini ↔ Anthropic request/response mapping and streaming SSE events.
  */
+import * as fs from 'fs';
 import * as path from 'path';
 
 import log from 'electron-log';
@@ -18,7 +19,6 @@ import {
   translatedToolCalls,
   stateTimestamps,
   touchStateTimestamp,
-  StreamContext,
 } from '../shared';
 import { detectModelCapabilitiesByName } from '../modelUtils';
 
@@ -55,6 +55,8 @@ interface GeminiPart {
   thought?: boolean;
   functionCall?: GeminiFunctionCall;
   functionResponse?: GeminiFunctionResponse;
+  fileData?: { mimeType: string; fileUri: string };
+  inlineData?: { mimeType: string; data: string };
 }
 
 interface GeminiFunctionCall {
@@ -243,8 +245,23 @@ export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: s
             const partsContent: string[] = [];
             for (const p of item.parts) {
               if (p.text) { partsContent.push(p.text); }
-              else if ((p as any).fileData) { const fd = (p as any).fileData; try { const url = new URL(fd.fileUri); if (url.protocol === 'file:') { const fs = require('fs'); partsContent.push(`[File:\n${fs.readFileSync(url.pathname.replace(/^\//, '').replace(/\//g, path.sep), 'utf-8')}\n]`); } else { partsContent.push(`[File: ${fd.fileUri} (${fd.mimeType})]`); } } catch { partsContent.push(`[File: ${fd.fileUri} (${fd.mimeType})]`); } }
-              else if ((p as any).inlineData) { const id = (p as any).inlineData; partsContent.push(`[${id.mimeType}: ${id.data}]`); }
+              else if (p.fileData) {
+                const fd = p.fileData;
+                try {
+                  const url = new URL(fd.fileUri);
+                  if (url.protocol === 'file:') {
+                    // Strip the leading slash only for drive-letter paths (file:///C:/...); a bare
+                    // leading slash on POSIX is already an absolute path and must stay.
+                    const pathname = /^[A-Za-z]:\//.test(url.pathname) ? url.pathname.replace(/^\//, '') : url.pathname;
+                    partsContent.push(`[File:\n${fs.readFileSync(pathname.replace(/\//g, path.sep), 'utf-8')}\n]`);
+                  } else {
+                    partsContent.push(`[File: ${fd.fileUri} (${fd.mimeType})]`);
+                  }
+                } catch {
+                  partsContent.push(`[File: ${fd.fileUri} (${fd.mimeType})]`);
+                }
+              }
+              else if (p.inlineData) { const id = p.inlineData; partsContent.push(`[${id.mimeType}: ${id.data}]`); }
             }
             content = partsContent.join('\n');
           }

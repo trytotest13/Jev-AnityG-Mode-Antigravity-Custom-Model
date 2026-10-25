@@ -2,6 +2,7 @@
  * OpenAI/Ollama provider translator.
  * Handles Gemini ↔ OpenAI/Ollama request/response mapping and streaming chunks.
  */
+import * as fs from 'fs';
 import * as path from 'path';
 
 import log from 'electron-log';
@@ -12,7 +13,6 @@ import {
   normalizeToolArgs,
   trackTranslatedToolCall,
   ToolCallArgs,
-  TranslatedCallInfo,
 } from './utils';
 import {
   modelToolCallIds,
@@ -21,7 +21,6 @@ import {
   translatedToolCalls,
   stateTimestamps,
   touchStateTimestamp,
-  StreamContext,
 } from '../shared';
 
 // ─── Types ────────────────────────────────────────────────────────────────
@@ -280,8 +279,10 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
                 try {
                   const url = new URL(fd.fileUri);
                   if (url.protocol === 'file:') {
-                    const fs = require('fs');
-                    const fileContent = fs.readFileSync(url.pathname.replace(/^\//, '').replace(/\//g, path.sep), 'utf-8');
+                    // Strip the leading slash only for drive-letter paths (file:///C:/...); a bare
+                    // leading slash on POSIX is already an absolute path and must stay.
+                    const pathname = /^[A-Za-z]:\//.test(url.pathname) ? url.pathname.replace(/^\//, '') : url.pathname;
+                    const fileContent = fs.readFileSync(pathname.replace(/\//g, path.sep), 'utf-8');
                     partsContent.push(`[File content from ${fd.fileUri}]:\n${fileContent}`);
                   } else {
                     partsContent.push(`[File reference: ${fd.fileUri} (${fd.mimeType})]`);
@@ -508,7 +509,7 @@ export function mapOpenAIChunkToGemini(chunk: OpenAIResponse, modelName: string)
         let args: ToolCallArgs = {};
         try {
           args = JSON.parse(tc.arguments);
-        } catch (_e) {
+        } catch {
           args = {};
         }
         args = normalizeToolArgs(tc.name, args) as ToolCallArgs;
