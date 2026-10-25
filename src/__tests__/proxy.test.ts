@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import * as path from 'path';
 
 // We need to mock the external dependencies that proxy.ts imports at module level
 vi.mock('electron', () => ({

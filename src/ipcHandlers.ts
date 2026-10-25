@@ -3,12 +3,14 @@ import { autoUpdater } from 'electron-updater';
 import { broadcastState, checkForUpdates } from './updater';
 import log from 'electron-log/main';
 import * as fs from 'fs/promises';
+import * as http from 'http';
+import * as https from 'https';
 import * as path from 'path';
 import { extensionAuthorities } from './customScheme';
 import { updateTrayAgentCount } from './tray';
 import { StorageManager } from './storage';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
 const cryptoStore = require('./cryptoStore');
 
 /**
@@ -213,11 +215,6 @@ export function registerIpcHandlers(storageManager: StorageManager): void {
 
   // P3-17: Test model connectivity - sends a lightweight HEAD/GET to the model endpoint
   ipcMain.handle('storage:test-model-connection', async (_event, model: TestModelParams) => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const https = require('https');
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const http = require('http');
-
     return new Promise<ConnectionTestResult>((resolve) => {
       try {
         let urlStr = model.apiUrl;

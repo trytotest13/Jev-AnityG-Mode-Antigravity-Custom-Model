@@ -494,7 +494,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 testBtn.style.color = '#ef4444';
                 testBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`;
               }
-            } catch (err) {
+            } catch {
               statusDot.style.backgroundColor = '#ef4444';
               statusDot.title = 'Connection test failed';
               testBtn.title = 'Connection test failed';
@@ -906,7 +906,6 @@ window.addEventListener('DOMContentLoaded', () => {
     // ─── Test Connection in Modal ────────────────────
     testBtn.addEventListener('click', async () => {
       const provider = providerSelect.value;
-      const modelId = modelInput.value.trim();
       const apiKey = keyInput.value.trim();
       const apiUrl = urlInput.value.trim();
 
@@ -940,7 +939,7 @@ window.addEventListener('DOMContentLoaded', () => {
           testBtn.style.color = '#ef4444';
           testBtn.style.borderColor = '#ef4444';
         }
-      } catch (err) {
+      } catch {
         urlStatus.style.backgroundColor = '#ef4444';
         urlStatus.title = 'Test connection failed';
         testBtn.style.color = '#ef4444';
@@ -1113,14 +1112,29 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // --- Network Interceptor for Model Injection --------------------------
 
-  const customModelsCache: { models: any[]; ts: number } = { models: [], ts: 0 };
+  // Structural view of the models the injector consumes: real custom models and
+  // the virtual Auto (Smart Router) entry both satisfy it.
+  interface InjectionModel {
+    name?: string;
+    displayName?: string;
+    provider?: string;
+    externalModelName?: string;
+  }
 
-  async function getCustomModelsForInjection(): Promise<any[]> {
+  // XHR instances augmented with the request target captured in the patched open().
+  interface AugmentedXHR extends XMLHttpRequest {
+    _agy_url?: string;
+    _agy_method?: string;
+  }
+
+  const customModelsCache: { models: InjectionModel[]; ts: number } = { models: [], ts: 0 };
+
+  async function getCustomModelsForInjection(): Promise<InjectionModel[]> {
     if (Date.now() - customModelsCache.ts < 30000) return customModelsCache.models;
     try {
       const stored = await storageAPI.getCustomModels();
       // ponytail: mirror proxy's virtual Auto entry so the router shows in XHR/fetch model lists too
-      const hasAuto = (stored || []).some((m: any) => m.externalModelName === 'auto-router');
+      const hasAuto = (stored || []).some((m) => m.externalModelName === 'auto-router');
       customModelsCache.models =
         stored && stored.length > 0 && !hasAuto
           ? [...stored, { name: 'models/auto-router', displayName: 'Auto (Smart Router)', provider: 'custom', externalModelName: 'auto-router' }]
@@ -1131,7 +1145,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   // ponytail: shared slug/placeholder helpers - provider prefix avoids collisions between same model id on different providers
-  function agySlug(m: any): string {
+  function agySlug(m: InjectionModel): string {
     if ((m.externalModelName || '') === 'auto-router') return 'custom-auto-router';
     const base = ((m.externalModelName || m.name || '') as string)
       .replace(/^models\//, '')
@@ -1142,7 +1156,7 @@ window.addEventListener('DOMContentLoaded', () => {
     return provider && !base.startsWith(provider + '-') ? `custom-${provider}-${base}` : `custom-${base}`;
   }
 
-  function agyPlaceholder(m: any): string {
+  function agyPlaceholder(m: InjectionModel): string {
     const input = `${m.provider || ''}:${m.displayName || m.name || ''}:${m.externalModelName || ''}`.toLowerCase();
     return 'MODEL_PLACEHOLDER_M' + (400 + (Math.abs(hashCodeStr(input)) % 200));
   }
@@ -1156,16 +1170,15 @@ window.addEventListener('DOMContentLoaded', () => {
     username?: string | null,
     password?: string | null,
   ) {
-    (this as any)._agy_url = typeof url === 'string' ? url : url.toString();
-    (this as any)._agy_method = method;
+    (this as AugmentedXHR)._agy_url = typeof url === 'string' ? url : url.toString();
+    (this as AugmentedXHR)._agy_method = method;
     return origXHROpen.call(this, method, url, async as boolean, username, password);
   };
 
   const origXHRSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function (body?: Document | XMLHttpRequestBodyInit | null) {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    const xhr = this;
-    const url: string = (xhr as any)._agy_url || '';
+    const xhr = this as AugmentedXHR;
+    const url: string = xhr._agy_url || '';
 
     if (url.includes('GetAvailableModels') || url.includes('fetchAvailableModels')) {
       const origOnReady = xhr.onreadystatechange;

@@ -9,6 +9,7 @@ import * as https from 'https';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as zlib from 'zlib';
 import { fileURLToPath } from 'url';
 import { app } from 'electron';
 import log from 'electron-log';
@@ -67,7 +68,7 @@ import {
 } from './proxy/shared';
 
 // Model configuration & capability detection
-import { detectModelCapabilities, detectModelCapabilitiesByName, healthKey } from './proxy/modelUtils';
+import { detectModelCapabilities, healthKey } from './proxy/modelUtils';
 
 // Provider translator registry (auto-discovers translators from proxy/translators/)
 import * as registry from './proxy/registry';
@@ -827,7 +828,6 @@ function proxyToGoogle(req: http.IncomingMessage, res: http.ServerResponse, reqB
         const encoding = proxyRes.headers['content-encoding'];
         if (encoding === 'gzip') {
           try {
-            const zlib = require('zlib');
             text = zlib.gunzipSync(fullResBody).toString('utf-8');
           } catch (e) {
             log.error('[Proxy] gunzipSync failed:', e);

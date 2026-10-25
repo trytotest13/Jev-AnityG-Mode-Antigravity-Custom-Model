@@ -1,9 +1,7 @@
 declare namespace NodeJS {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   interface Process extends EventEmitter {
     resourcesPath: string;
   }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const process: Process;
   interface ErrnoException extends Error {
     code?: string;
@@ -36,7 +34,6 @@ declare namespace Electron {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 declare class EventEmitter {
   on(event: string, listener: (...args: any[]) => void): this;
   once(event: string, listener: (...args: any[]) => void): this;
@@ -46,7 +43,6 @@ declare class EventEmitter {
 }
 
 declare module 'electron' {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export const app: {
     getPath(name: string): string;
     getAppPath(): string;
@@ -75,7 +71,6 @@ declare module 'electron' {
     };
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export const protocol: {
     handle(scheme: string, handler: (request: any) => Promise<Response>): void;
     registerSchemesAsPrivileged(schemes: unknown[]): void;
@@ -190,7 +185,6 @@ declare module 'electron' {
   };
 
   // Type-only export for function signatures that need BrowserWindow as a type
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export type BrowserWindowType = BrowserWindowInstance;
 
   export const BrowserWindow: {
@@ -239,6 +233,7 @@ declare module 'electron' {
     openDevTools(options?: Record<string, unknown>): void;
     closeDevTools(): void;
     toggleDevTools(): void;
+    reload(): void;
     loadURL(url: string): Promise<void>;
     on(channel: string, listener: (...args: any[]) => void): void;
     once(channel: string, listener: (...args: any[]) => void): void;

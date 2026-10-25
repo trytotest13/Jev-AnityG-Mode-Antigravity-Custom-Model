@@ -1,4 +1,4 @@
-import { Menu, MenuItem, MenuItemConstructorOptions, shell } from 'electron';
+import { Menu, MenuItem, shell } from 'electron';
 import { createWindow, isMacOS } from './utils';
 import { MenuUpdateStep, updateActions } from './updater';
 

@@ -1,4 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
 const { safeStorage } = require('electron');
 import * as fs from 'fs';
 
@@ -28,7 +28,7 @@ export function backupFile(filePath: string): void {
 export function isEncryptionAvailable(): boolean {
   try {
     return !!(safeStorage && safeStorage.isEncryptionAvailable());
-  } catch (_e) {
+  } catch {
     return false;
   }
 }

@@ -151,6 +151,7 @@ app
         return;
       }
       if (details.url.includes('LanguageServerService/GetAvailableModels')) {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
         const proxyPort = (require('./proxy').getProxyPort as () => number)();
         if (proxyPort > 0) {
           const redirectTarget = `http://127.0.0.1:${proxyPort}/GetAvailableModels?ls=${encodeURIComponent(details.url)}`;
@@ -262,7 +263,7 @@ app
         console.log('[Startup] Initial page loaded. Reloading once to refresh models...');
         setTimeout(() => {
           if (!mainWindow.isDestroyed()) {
-            (mainWindow.webContents as any).reload();
+            mainWindow.webContents.reload();
           }
         }, 500);
       });

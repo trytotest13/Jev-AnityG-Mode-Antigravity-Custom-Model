@@ -1,4 +1,4 @@
-import { BrowserWindow, WebContentsView, type BrowserWindowInstance } from 'electron';
+import { WebContentsView, type BrowserWindowInstance } from 'electron';
 
 /**
  * Generates the HTML content for the initial loading screen overlay.
@@ -94,7 +94,7 @@ export function attachLoadingOverlay(
   win.webContents.once('did-finish-load', () => {
     try {
       win.contentView.removeChildView(view);
-    } catch (_) {
+    } catch {
       // In case window was closed quickly
     }
     win.off('resize', updateBounds);

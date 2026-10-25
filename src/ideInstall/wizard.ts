@@ -2,7 +2,7 @@
  * IDE Install Wizard - Window orchestration and IPC handlers.
  */
 
-import { app, BrowserWindow, ipcMain, dialog } from 'electron';
+import { BrowserWindow, ipcMain } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import log from 'electron-log/main';

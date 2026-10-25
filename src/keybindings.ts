@@ -1,4 +1,4 @@
-import { BrowserWindow, type BrowserWindowInstance } from 'electron';
+import type { BrowserWindowInstance } from 'electron';
 import { isMacOS } from './utils';
 
 interface KeybindingActions {
