@@ -3,7 +3,6 @@ import {
   PROVIDERS,
   sanitizeModel,
   maskKey,
-  slugifyModelId,
   normalizeModelInput,
   resolveProviderUrl,
   buildDashboardHtml,
@@ -127,6 +126,8 @@ describe('dashboard presets and page', () => {
     expect(html).toContain('data-action="delete"');
     expect(html).toContain('data-action="toggle"');
     expect(html).toContain('id="keyToggle"');
+    expect(html).toContain('id="disableFailedBtn"');
+    expect(html).toContain('id="testDisabledBtn"');
     expect(html).toContain('rel="icon"');
   });
 });

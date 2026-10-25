@@ -609,11 +609,6 @@ export function buildDashboardHtml(): string {
     color: var(--ink);
   }
 
-  .t-title::before {
-    content: '✨';
-    font-size: 16px;
-  }
-
   .t-sub {
     color: var(--text-muted);
     font-size: 12.5px;
@@ -1295,11 +1290,16 @@ export function buildDashboardHtml(): string {
     to { opacity: 1; transform: translateY(0); }
   }
 
-  .empty .big {
-    font-size: 42px;
+  .empty svg {
+    width: 40px;
+    height: 40px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
     margin-bottom: 14px;
-    display: block;
-    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+    display: inline-block;
   }
 
   .empty p {
@@ -1429,7 +1429,7 @@ export function buildDashboardHtml(): string {
       <input type="checkbox" id="noticeToggle" checked>
       Show switch note in the answer (default OFF, the IDE status bar shows the routing instead)
     </label>
-    <div id="routingList"><div class="empty"><span class="big">🧭</span>No requests routed yet<p>Send a message in the IDE and it will show up here within a few seconds.</p></div></div>
+    <div id="routingList"><div class="empty"><svg viewBox="0 0 24 24"><circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/><path d="M6 12h12" stroke-dasharray="2 3"/></svg>No requests routed yet<p>Send a message in the IDE and it will show up here within a few seconds.</p></div></div>
   </div>
 
   <!-- Search Toolbar -->
@@ -1439,12 +1439,14 @@ export function buildDashboardHtml(): string {
       <input id="search" placeholder="Search models, providers, URLs…" autocomplete="off">
     </div>
     <div id="count"></div>
-    <button class="btn-sm" id="testAllBtn" title="Ping every model and mark the ones that respond">⚡ Test All</button>
-    <button class="btn-sm" id="refreshBtn" title="Refresh model list">↻ Refresh</button>
+    <button class="btn-sm" id="testAllBtn" title="Ping every model and mark the ones that respond">Test All</button>
+    <button class="btn-sm offbtn" id="disableFailedBtn" title="No enabled model has failed its last test" disabled>Disable failed (0)</button>
+    <button class="btn-sm" id="testDisabledBtn" title="No disabled models" disabled>Test disabled (0)</button>
+    <button class="btn-sm" id="refreshBtn" title="Refresh model list">Refresh</button>
   </div>
 
   <div id="status" aria-live="polite"></div>
-  <div id="list"><div class="empty"><span class="big">⏳</span>Loading models…</div></div>
+  <div id="list"><div class="empty"><span class="spin" style="width:26px;height:26px;border-width:3px;margin-bottom:14px"></span>Loading models…</div></div>
 
   <!-- Unified Gateway -->
   <div class="panel" id="gatewayPanel">
@@ -1534,7 +1536,9 @@ export function buildDashboardHtml(): string {
   var countEl = document.getElementById('count');
   var toastEl = document.getElementById('toast');
   var testStatuses = {};
+  var testInfo = {};
   var testingNames = {};
+  var bulkRunning = false;
   var models = [];
 
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
@@ -1610,8 +1614,8 @@ export function buildDashboardHtml(): string {
     var testing = testingNames[m.name];
     var statusHtml = '';
     if (testing) statusHtml = '<span class="test-status pass"><span class="spin"></span></span>';
-    else if (ts === 'pass') statusHtml = '<span class="test-status pass">✓ Passed</span>';
-    else if (ts === 'fail') statusHtml = '<span class="test-status fail">✕ Failed</span>';
+    else if (ts === 'pass') statusHtml = '<span class="test-status pass" title="' + attr(testInfo[m.name] || 'Connected') + '">✓ Passed</span>';
+    else if (ts === 'fail') statusHtml = '<span class="test-status fail" title="' + attr(testInfo[m.name] || 'Connection failed') + '">✕ Failed</span>';
     var offBadge = m.disabled ? ' <span class="off-badge">Disabled</span>' : '';
     return '<div class="card' + (testing ? ' testing' : '') + (m.disabled ? ' off' : '') + '" data-name="' + attr(m.name) + '">' +
       '<div class="info"><div class="name">' +
@@ -1635,15 +1639,16 @@ export function buildDashboardHtml(): string {
   }
 
   function render() {
+    renderToolbar();
     var q = (searchEl.value || '').trim();
     var shown = models.filter(function (m) { return matches(m, q); });
     countEl.textContent = models.length ? (shown.length + ' of ' + models.length) : '';
     if (!models.length) {
-      list.innerHTML = '<div class="empty"><span class="big">🧩</span>No models yet<p>Add your first model below to get started.</p></div>';
+      list.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/><path d="M11 7h6a2 2 0 0 1 2 2v4" stroke-dasharray="2 3"/></svg>No models yet<p>Add your first model below to get started.</p></div>';
       return;
     }
     if (!shown.length) {
-      list.innerHTML = '<div class="empty"><span class="big">🔍</span>No models match "<em>' + esc(q) + '</em>"</div>';
+      list.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>No models match "<em>' + esc(q) + '</em>"</div>';
       return;
     }
     list.innerHTML = shown.map(cardHtml).join('');
@@ -1654,7 +1659,7 @@ export function buildDashboardHtml(): string {
       models = data.models || [];
       render();
     }).catch(function (e) {
-      list.innerHTML = '<div class="empty"><span class="big">⚠️</span>Failed to load<p>' + esc(e.message) + '</p></div>';
+      list.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18.5v.5"/></svg>Failed to load<p>' + esc(e.message) + '</p></div>';
       note('Failed to load models', 'bad');
     });
   }
@@ -1795,41 +1800,129 @@ export function buildDashboardHtml(): string {
   });
   loadAutoState();
 
-  // ── Test All: ping every model, mark responders, report failures ──
+  // ── Bulk runner: sequential steps over a target list. step(item) resolves
+  // truthy on success; onProgress updates the UI after each item. ──
   var testAllBtn = document.getElementById('testAllBtn');
-  testAllBtn.addEventListener('click', function () {
-    if (!models.length) { toast('No models to test yet', 'bad'); return; }
-    testAllBtn.disabled = true;
-    var oldLabel = testAllBtn.textContent;
-    var i = 0;
-    var okCount = 0;
+  var disableFailedBtn = document.getElementById('disableFailedBtn');
+  var testDisabledBtn = document.getElementById('testDisabledBtn');
+
+  function renderToolbar() {
+    var failed = 0, off = 0;
+    models.forEach(function (m) {
+      if (m.disabled) { off++; return; }
+      if (testStatuses[m.name] === 'fail') failed++;
+    });
+    disableFailedBtn.textContent = 'Disable failed (' + failed + ')';
+    disableFailedBtn.disabled = bulkRunning || failed === 0;
+    disableFailedBtn.title = failed
+      ? 'Disable all ' + failed + ' enabled models that failed their last test'
+      : 'No enabled model has failed its last test';
+    testDisabledBtn.textContent = 'Test disabled (' + off + ')';
+    testDisabledBtn.disabled = bulkRunning || off === 0;
+    testDisabledBtn.title = off
+      ? 'Test ' + off + ' disabled models; passing ones are re-enabled automatically'
+      : 'No disabled models';
+    testAllBtn.disabled = bulkRunning || !models.length;
+  }
+
+  function runBulk(items, step, onDone, onProgress) {
+    bulkRunning = true;
+    renderToolbar();
+    var i = 0, ok = 0;
     function next() {
-      if (i >= models.length) {
-        testAllBtn.disabled = false;
-        testAllBtn.textContent = oldLabel;
-        var healthy = okCount === models.length;
-        toast('Test All: ' + okCount + '/' + models.length + ' models healthy', healthy ? 'ok' : 'bad');
-        note('Test All: ' + okCount + '/' + models.length + ' models healthy. Unresponsive models are avoided by the smart router.', healthy ? 'ok' : 'bad');
-        load();
+      if (i >= items.length) {
+        bulkRunning = false;
+        renderToolbar();
+        onDone(ok, items.length);
         return;
       }
-      var m = models[i++];
-      testAllBtn.textContent = 'Testing ' + i + '/' + models.length + '…';
-      testingNames[m.name] = true;
-      render();
-      fetch('/api/models/test', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: m.name }) }).then(function (r) { return r.json(); }).then(function (res) {
-          delete testingNames[m.name];
-          testStatuses[m.name] = res.ok ? 'pass' : 'fail';
-          if (res.ok) okCount++;
-          next();
-        }).catch(function () {
-          delete testingNames[m.name];
-          testStatuses[m.name] = 'fail';
-          next();
-        });
+      if (onProgress) onProgress(i + 1, items.length);
+      var m = items[i++];
+      step(m).then(function (good) {
+        if (good) ok++;
+        next();
+      }).catch(function () { next(); });
     }
     next();
+  }
+
+  function testModel(name) {
+    testingNames[name] = true;
+    render();
+    return fetch('/api/models/test', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name }) }).then(function (r) { return r.json(); }).then(function (res) {
+        delete testingNames[name];
+        testStatuses[name] = res.ok ? 'pass' : 'fail';
+        if (res.message) testInfo[name] = res.message;
+        render();
+        return !!res.ok;
+      }).catch(function () {
+        delete testingNames[name];
+        testStatuses[name] = 'fail';
+        render();
+        return false;
+      });
+  }
+
+  function setDisabled(name, disabled) {
+    return fetch('/api/models/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, disabled: disabled }) }).then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res.error) throw new Error(res.error);
+        return true;
+      });
+  }
+
+  // ── Test All: ping every model, mark responders, report failures ──
+  testAllBtn.addEventListener('click', function () {
+    if (bulkRunning || !models.length) { toast('No models to test yet', 'bad'); return; }
+    runBulk(models, function (m) { return testModel(m.name); }, function (ok, total) {
+      var healthy = ok === total;
+      toast('Test All: ' + ok + '/' + total + ' models healthy', healthy ? 'ok' : 'bad');
+      note('Test All: ' + ok + '/' + total + ' models healthy. Unresponsive models are avoided by the smart router.', healthy ? 'ok' : 'bad');
+      testAllBtn.textContent = 'Test All';
+      load();
+    }, function (n, total) {
+      testAllBtn.textContent = 'Testing ' + n + '/' + total + '…';
+    });
+  });
+
+  // ── Disable failed: one click parks every enabled model that failed ──
+  disableFailedBtn.addEventListener('click', function () {
+    if (bulkRunning) return;
+    var targets = models.filter(function (m) { return !m.disabled && testStatuses[m.name] === 'fail'; });
+    if (!targets.length) return;
+    if (!confirm('Disable ' + targets.length + ' failed model' + (targets.length === 1 ? '' : 's') + '? They stay in the list; the smart router stops using them.')) return;
+    runBulk(targets, function (m) {
+      return setDisabled(m.name, true).then(function () {
+        testStatuses[m.name] = 'fail';
+        return true;
+      });
+    }, function (ok, total) {
+      toast('Disabled ' + ok + '/' + total + ' failed models', ok === total ? 'ok' : 'bad');
+      note('Disabled ' + ok + ' failed model' + (ok === 1 ? '' : 's') + '.', ok === total ? 'ok' : 'bad');
+      load();
+    });
+  });
+
+  // ── Test disabled: re-check parked models, re-enable the ones that pass ──
+  testDisabledBtn.addEventListener('click', function () {
+    if (bulkRunning) return;
+    var targets = models.filter(function (m) { return m.disabled; });
+    if (!targets.length) return;
+    runBulk(targets, function (m) {
+      return testModel(m.name).then(function (passed) {
+        if (!passed) return false;
+        return setDisabled(m.name, false).then(function () { return true; }).catch(function () { return false; });
+      });
+    }, function (ok, total) {
+      toast('Disabled models: ' + ok + '/' + total + ' reconnected and re-enabled', ok === total ? 'ok' : (ok ? '' : 'bad'));
+      note(ok
+        ? ok + ' of ' + total + ' disabled models reconnected and were re-enabled.'
+        : 'None of the disabled models reconnected. They stay disabled.',
+        ok === total ? 'ok' : (ok ? '' : 'bad'));
+      load();
+    });
   });
 
   list.addEventListener('click', function (ev) {
@@ -1847,15 +1940,12 @@ export function buildDashboardHtml(): string {
           load();
         });
     } else if (action === 'test') {
-      testingNames[name] = true; render();
+      if (bulkRunning) return;
       toast('Testing connection…');
-      fetch('/api/models/test', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name }) }).then(function (r) { return r.json(); }).then(function (res) {
-          delete testingNames[name];
-          testStatuses[name] = res.ok ? 'pass' : 'fail';
-          toast(res.ok ? 'Connection successful!' : 'Connection failed: ' + res.message, res.ok ? 'ok' : 'bad');
-          load();
-        }).catch(function () { delete testingNames[name]; render(); });
+      testModel(name).then(function (passed) {
+        toast(passed ? 'Connection successful!' : 'Connection failed: ' + (testInfo[name] || 'no response'), passed ? 'ok' : 'bad');
+        load();
+      });
     } else if (action === 'toggle') {
       var wasDisabled = t.getAttribute('data-disabled') === '1';
       fetch('/api/models/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
